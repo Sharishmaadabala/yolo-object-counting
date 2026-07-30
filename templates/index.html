@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Object Detection & Counting</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .bounding-box {
+            position: absolute;
+            border: 2px solid red;
+            background: transparent;
+            pointer-events: none;
+        }
+        .image-container {
+            position: relative;
+            display: inline-block;
+        }
+        .loading {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1> AI Object Detection & Counting</h1>
+<p>Powered by YOLO-World + CLIP</p>
+    </header>
+    <div class="upload-container">
+        <label for="imageUpload" class="custom-file-upload">
+     Choose File
+</label>
+
+<button class="upload-btn" onclick="uploadImages()">
+     Upload & Detect
+</button>
+
+        <input type="file" id="imageUpload" multiple accept="image/*, video/*">
+    </div>
+  <div id="loading" class="loading">
+Processing File... ⏳
+</div>
+    <div id="preview-container"></div>
+    <script>
+        function uploadImages() {
+            let formData = new FormData();
+            let files = document.getElementById('imageUpload').files;
+            for (let i = 0; i < files.length; i++) {
+                formData.append('files[]', files[i]);
+            }
+            $('#loading').show();
+            $.ajax({
+                url: '/upload',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: function(response) {
+                    $('#loading').hide();
+                    $('#preview-container').html("");
+                    response.forEach(result => {
+                        let totalObjects = Object.values(result.detected_objects)
+    .reduce((sum, value) => sum + value, 0);
+
+let detectedText =
+`<b>Total Objects:</b> ${totalObjects}<br><br>` +
+Object.entries(result.detected_objects)
+.map(([key, value]) =>
+`<span style="color:#00ff88;font-weight:bold;">${key}</span> :
+<span style="color:white;">${value}</span>`
+)
+.join("<br>");
+                        $('#preview-container').append(`
+                            <div class="card">
+                                <p><b>${result.filename}</b></p>
+                                ${result.processed_image ? `
+
+<div class="image-container">
+
+    <h3>Original Image</h3>
+
+    <img
+        src="/static/uploads/${result.filename}"
+        class="preview-image">
+
+</div>
+
+<div class="image-container">
+
+    <h3>Detected Image</h3>
+
+    <img
+        src="${result.processed_image}"
+        class="preview-image">
+
+</div>
+
+` : ""}
+
+${result.processed_video ? `
+
+<div class="image-container">
+
+    <h3>Processed Video</h3>
+
+    <video
+        class="preview-image"
+        controls
+        width="100%">
+
+        <source
+            src="${result.processed_video}"
+            type="video/mp4">
+
+        Your browser does not support video.
+
+    </video>
+
+</div>
+
+` : ""}
+                                <p class="detected-text">${detectedText}</p>
+                                <div class="action-buttons">
+
+        <a
+href="${result.processed_image || result.processed_video}"
+download
+class="download-btn">
+        Download Result
+    </a>
+
+    <button
+        class="clear-btn"
+        onclick="clearResults()">
+         Clear Result
+    </button>
+
+</div>
+                            </div>
+                        `);
+                    });
+                },
+                error: function(xhr) {
+                    $('#loading').hide();
+                    alert("Error: " + xhr.responseText);
+                }
+            });
+        }
+        function clearResults(){
+
+    document.getElementById("imageUpload").value = "";
+
+    document.getElementById("preview-container").innerHTML = "";
+
+    document.getElementById("loading").style.display = "none";
+}
+    </script>
+</body>
+</html>
